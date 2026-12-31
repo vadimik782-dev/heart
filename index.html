@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Сердце</title>
+<script async src="https://telegram.org/js/telegram-web-app.js" onload="Telegram.WebApp.ready();Telegram.WebApp.expand()"></script>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block;width:100%;height:100%}</style>
+</head><body><canvas></canvas>
+<script>
+// ===== МЕНЯЙ ТУТ =====
+const INTRO = 'Вероник, я тебя';
+const WORDS = ['Я тебя люблю','I love you','Te amo','Ti amo','Je t’aime','Ich liebe dich','愛してる','사랑해','我爱你','Seni seviyorum','Kocham cię','Eu te amo','Anh yêu em','Aku cinta kamu','Jag älskar dig','S’agapo','Ik hou van jou','Σ’ αγαπώ','मैं तुमसे प्यार करता हूँ'];
+const COLOR = '#e8263f';
+const STEP = 30;   // мс между словами
+// =====================
+const c = document.querySelector('canvas'), x = c.getContext('2d');
+let W, H, items, start;
+const inside = (u,v) => Math.pow(u*u+v*v-1,3) - u*u*v*v*v <= 0;
+function build(){
+  const d = devicePixelRatio || 1;
+  W = innerWidth; H = innerHeight; c.width = W*d; c.height = H*d; x.setTransform(d,0,0,d,0,0);
+  const S = Math.min(W/2.42, H/2.6), fs = S/21, line = fs*1.3, gap = fs*.35;
+  x.font = `600 ${fs}px system-ui,sans-serif`;
+  const words = WORDS.map(t => ({t, w:x.measureText(t).width}));
+  const rows = Math.floor(S*2.24/line), top = H/2 - rows*line/2;
+  items = []; let n = 0;
+  for (let r = 0; r < rows; r++){
+    const y = top + (r+.5)*line, v = 1.23 - (r+.5)/rows*2.2;
+    // границы сердца в этой строке (правая половина, левая зеркальная)
+    let lo = null, hi = 0;
+    for (let u = 0; u <= 1.2; u += .002) if (inside(u,v)){ if (lo === null) lo = u; hi = u; }
+    if (lo === null) continue;
+    const spans = lo < .02 ? [[-hi,hi]] : [[-hi,-lo],[lo,hi]];
+    for (const [l,rt] of spans){
+      const L = W/2 + l*S, width = (rt-l)*S, row = []; let used = 0;
+      for (let k = 0; k < words.length*4; k++){
+        const q = words[(n*7 + 3 + k) % words.length];
+        if (used + q.w + (row.length ? gap : 0) <= width){ used += q.w + (row.length ? gap : 0); row.push(q); n++; k = -1; }
+      }
+      if (!row.length) continue;
+      // растягиваем строку ровно от края до края
+      const sum = row.reduce((m,q) => m+q.w, 0);
+      const g = row.length > 1 ? (width-sum)/(row.length-1) : 0;
+      let px = row.length > 1 ? L : L + (width-sum)/2;
+      for (const q of row){ items.push({t:q.t, x:px, y, a:Math.atan2(y-H/2, px+q.w/2-W/2)}); px += q.w + g; }
+    }
+  }
+  // появление по кругу от верхней ложбинки
+  items.sort((p,q) => ((p.a + Math.PI*2.5) % (Math.PI*2)) - ((q.a + Math.PI*2.5) % (Math.PI*2)));
+  for (let i = items.length-1; i > 0; i--){ const j = Math.max(0, i - Math.random()*25|0); [items[i],items[j]] = [items[j],items[i]]; }
+  items.fs = fs; start = performance.now();
+}
+function draw(now){
+  const e = now - start, total = items.length*STEP + 2600;
+  if (e > total + 4000) start = now;
+  x.clearRect(0,0,W,H); x.textBaseline = 'middle';
+  const fade = e > total + 2500 ? Math.max(0, 1-(e-total-2500)/1500) : 1;
+  if (e < 2500){
+    x.globalAlpha = Math.sin(Math.PI*e/2500); x.fillStyle = '#fff';
+    x.textAlign = 'center'; x.font = '600 26px system-ui'; x.fillText(INTRO, W/2, H/2);
+  }
+  x.textAlign = 'left'; x.font = `600 ${items.fs}px system-ui,sans-serif`;
+  items.forEach((p,i) => {
+    const age = e - 2300 - i*STEP;
+    if (age < 0) return;
+    x.globalAlpha = Math.min(1, age/250)*fade;
+    x.fillStyle = age < 500 ? '#fff' : COLOR;
+    x.fillText(p.t, p.x, p.y);
+  });
+  requestAnimationFrame(draw);
+}
+addEventListener('resize', build); c.onclick = () => start = performance.now();
+build(); requestAnimationFrame(draw);
+</script></body></html>
